@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KeyMouseLink</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+<header><div class="wrap row">
+ <img src="mark.svg" width="38" height="38" alt="">
+ <strong>KeyMouseLink</strong><small id="version"></small><div class="grow"></div>
+ <button id="lang" class="plain">English</button><i></i>
+ <button id="quit" class="plain" data-t="quit"></button>
+</div></header>
+<main class="wrap">
+ <div id="error" role="alert" hidden></div>
+ <div id="head" class="row head"><h1 data-t="title"></h1><span id="mode"></span><div class="grow"></div>
+ <button id="check" data-t="check" hidden></button><button id="pause"></button></div>
+ <section id="panel" class="panel">
+  <div class="row"><span class="dot"></span><b id="monitor"></b><span id="source">—</span><div class="grow"></div><span id="usbState"></span></div>
+  <div class="row"><span id="feedback" role="status"></span><div class="grow"></div><button id="local"></button><button id="other"></button></div>
+ </section>
+ <section id="wizard" hidden>
+  <h1 data-t="welcome"></h1>
+  <ol id="progress">
+   <li><b>1</b><span data-t="videoStep"></span></li>
+   <li><b>2</b><span data-t="usbStep"></span></li>
+   <li><b>3</b><span data-t="confirmStep"></span></li>
+  </ol>
+ </section>
+ <section class="card" id="complete" hidden>
+  <h3 data-t="finished"></h3><p id="finishedText"></p>
+  <button id="edit" data-t="title"></button>
+ </section>
+ <aside class="row" id="demo" hidden><b data-t="demo"></b><span data-t="sandbox"></span><div class="grow"></div><button id="toggle" data-t="toggle"></button></aside>
+ <dialog id="guide" aria-labelledby="guideTitle">
+  <h3 id="guideTitle" data-t="check"></h3>
+  <p id="route"></p>
+  <ol><li data-t="before"></li><li data-t="during"></li><li data-t="fallback"></li></ol>
+  <p class="note" data-t="consent"></p>
+  <div class="row"><button id="closeGuide" data-t="close"></button><div class="grow"></div><button id="start" class="primary" data-t="start"></button></div>
+ </dialog>
+ <section class="card" id="report" hidden>
+  <div class="row"><h3 data-t="check"></h3><span id="count"></span><div class="grow"></div><button id="stopCheck"></button></div>
+  <p id="guideStep" role="status"></p>
+  <div id="directions"><div id="outcomeOut"></div><div id="outcomeBack"></div></div>
+  <form id="seen" hidden>
+   <div class="questions">
+    <label><span data-t="sawOther"></span><select required id="sawOther"></select></label>
+    <label><span data-t="sawHere"></span><select required id="sawHere"></select></label>
+    <label><span data-t="usedMenu"></span><select required id="usedMenu"></select></label>
+   </div>
+   <button id="submitReport" class="primary" data-t="record"></button>
+  </form>
+  <p class="hint" id="recovery"></p>
+ </section>
+ <section id="help" class="note" hidden><b id="need"></b><div id="install"></div><code id="installCmd"></code><div id="afterInstall"></div></section>
+ <div class="grid" id="settings">
+  <section class="card" id="videoCard">
+   <div class="row"><h3 data-t="video"></h3><div class="grow"></div><button id="refresh" class="plain" data-t="scan"></button></div>
+   <p id="wiring" class="hint" data-t="wiring"></p>
+   <label for="display" data-t="monitor"></label><select id="display"></select>
+   <div class="hint" id="detected"></div>
+   <div class="hint" id="cap"></div>
+   <div class="row sources">
+    <div><label for="here" data-t="here"></label><select id="here"></select><input aria-label="Local VCP" id="hereCode" placeholder="17 / 0x11" hidden></div>
+    <button id="reverse">⇄</button>
+    <div><label for="there" data-t="there"></label><select id="there"></select><input aria-label="Other VCP" id="thereCode" placeholder="15 / 0x0F" hidden></div>
+   </div>
+  </section>
+  <section class="card" id="usbCard">
+   <div class="row"><h3 data-t="receiver"></h3><div class="grow"></div><button class="plain" id="relearn" hidden data-t="again"></button><button id="learn" class="plain" data-t="learn"></button></div>
+   <label data-t="manual" for="device"></label><select id="device"></select>
+   <div class="hint" id="steps" role="status"></div>
+  </section>
+  <section class="card" id="optionsCard">
+   <h3 data-t="confirmSetup"></h3>
+   <p id="summary"></p>
+   <div class="row checks"><label><input type="checkbox" id="active"><span data-t="active"></span></label>
+   <label id="loginLabel"><input type="checkbox" id="login"><span data-t="login"></span></label></div>
+   <div class="hint" data-t="safe"></div>
+  </section>
+ </div>
+ <div class="row actions" id="actions"><label class="tech" id="tech"><input type="checkbox" id="advanced"><span data-t="advanced"></span></label><span class="hint" id="advice"></span><div class="grow"></div><button id="prev" data-t="prev" hidden></button><button id="next" class="primary" data-t="next" hidden></button><button class="primary" id="save" data-t="save"></button></div>
+ <details><summary data-t="tips"></summary><p data-t="tip1"></p><p data-t="tip2"></p><p id="platform"></p></details>
+</main>
+</html>
