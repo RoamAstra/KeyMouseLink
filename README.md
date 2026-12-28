@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [快速上手](docs/QUICKSTART.md) · [兼容性](docs/COMPATIBILITY.md) · [功能核查](docs/AUDIT.md) · [测试进度](docs/STATUS.md)
 
-用一个便宜的 USB 切换器实现 KVM 联动效果，一键切换键鼠和显示器输入源。视频直连显示器，无需经过 KVM 转接。单端安装，无需联网，支持 Windows、macOS 和 Linux。
+两台主机共用一台显示器时，用一个便宜的 USB 切换器就能实现 KVM 联动效果，一键切换键鼠和显示器输入源。视频直连显示器，无需经过 KVM 转接。单端安装，无需联网，支持 Windows、macOS 和 Linux。
 
 **[下载 v0.1.1](https://github.com/RoamAstra/KeyMouseLink/releases/tag/v0.1.1)** · Windows x64、Apple 芯片 Mac、Linux x64 和 ARM64
 

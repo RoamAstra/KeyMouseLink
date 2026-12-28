@@ -2,7 +2,7 @@
 
 [中文](README.md) · [Quick start](docs/QUICKSTART.md) · [Compatibility](docs/COMPATIBILITY.md)
 
-Get KVM-style switching with an inexpensive USB switch. One press switches your keyboard, mouse and monitor input together. Both computers send video directly to the monitor without routing it through a KVM. Install on just one computer. Works offline on Windows, macOS and Linux.
+When two computers share one monitor, an inexpensive USB switch can give you KVM-style switching. One press switches your keyboard, mouse and monitor input together. Both computers send video directly to the monitor without routing it through a KVM. Install on just one computer. Works offline on Windows, macOS and Linux.
 
 **[Download v0.1.1](https://github.com/RoamAstra/KeyMouseLink/releases/tag/v0.1.1)** · Windows x64, Apple silicon, Linux x64 and ARM64
 
