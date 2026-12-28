@@ -4,7 +4,9 @@
 
 Get KVM-style switching with an inexpensive USB switch. One press switches your keyboard, mouse and monitor input together. Both computers send video directly to the monitor without routing it through a KVM. Install on just one computer. Works offline on Windows, macOS and Linux.
 
-**[Download v0.1.0](https://github.com/RoamAstra/KeyMouseLink/releases/tag/v0.1.0)** · Windows x64, Apple silicon, Linux x64 and ARM64
+**[Download v0.1.1](https://github.com/RoamAstra/KeyMouseLink/releases/tag/v0.1.1)** · Windows x64, Apple silicon, Linux x64 and ARM64
+
+**Upgrading from v0.1.0** — Quit the old app and extract the entire new package into the same location. If possible, start the new version with the receiver on its original USB port and switched to this computer so it can learn the device identity. If you already moved it and it is not recognized, reselect or relearn it once. You can keep your monitor inputs.
 
 Run KeyMouseLink on either supported host. The other computer needs no app, special driver or script. No pairing or account is required. USB detection does not capture keystrokes or pointer activity.
 
@@ -37,6 +39,8 @@ Use `--demo --wizard` to start with empty settings. Choose **Test both ways** in
 5. Compare the commands, readbacks and visible desktops. The test leaves automatic switching paused. Choose **Resume** when ready. To skip the test, enable automatic switching and save. Use **Quit** to stop the program.
 
 **For round trips**, the controller must be awake and running. The inactive video port must still allow reading and writing VCP 0x60. Read access alone proves little about writes. A confirmed DP input does not establish that a Mac has produced video. Wake the target manually or try Shift. No power settings are changed. Wake-up, window layout and hardware compatibility cannot be guaranteed.
+
+Pause switching before moving the USB cable. A unique serial lets the app recognize the receiver on another port. If there is no reliable serial, follow the [port change instructions](docs/TROUBLESHOOTING.md) to confirm the new port or relearn the receiver.
 
 ## Build
 

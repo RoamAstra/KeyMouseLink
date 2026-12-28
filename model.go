@@ -12,13 +12,12 @@ import (
 )
 
 const (
-	version  = "0.1.0"
+	version  = "0.1.1"
 	appID    = "org.keymouselink.community"
 	interval = 300 * time.Millisecond
 	gap      = 2 * time.Second
 )
 
-type Device struct{ ID, Name string }
 type Display struct {
 	ID, Name string
 	Current  int
@@ -28,6 +27,8 @@ type Config struct {
 	Display, USB string
 	Local, Other int
 	Active       bool
+	Binding      usbIdentity
+	ConfirmUSB   bool `json:",omitempty"`
 }
 
 func (c Config) valid() bool {
@@ -43,14 +44,6 @@ type Hardware interface {
 	Write(context.Context, string, int) error
 }
 
-func contains(ds []Device, key string) bool {
-	for _, d := range ds {
-		if d.ID == key {
-			return true
-		}
-	}
-	return false
-}
 func sorted(ds []Device) []Device {
 	sort.Slice(ds, func(i, j int) bool { return ds[i].Name+ds[i].ID < ds[j].Name+ds[j].ID })
 	return ds
@@ -111,6 +104,9 @@ type lesson struct {
 func newLesson(ds []Device, now time.Time) *lesson {
 	l := &lesson{initial: ds, devices: map[string]*track{}, until: now.Add(time.Minute)}
 	for _, d := range ds {
+		if resolveUSB(ds, d.ID, d.identity).warning != "" {
+			continue
+		}
 		l.devices[d.ID] = &track{edge: edge{known: true, present: true}}
 	}
 	return l
@@ -122,7 +118,27 @@ func (l *lesson) observe(ds []Device, now time.Time) (phase string, candidates [
 	phase = "away"
 	for _, d := range l.initial {
 		t := l.devices[d.ID]
-		here := contains(ds, d.ID)
+		if t == nil {
+			if byID(ds, d.ID).ID == "" {
+				phase = "usbAmbiguous"
+			}
+			continue
+		}
+		r := resolveUSB(ds, d.ID, d.identity)
+		// Learning is read-only. A move after a stable removal may be
+		// suggested here, but it still requires an explicit save.
+		if t.gone && r.suggestion != "" {
+			r.device = byID(ds, r.suggestion)
+		}
+		if r.warning != "" && r.device.ID == "" {
+			// A conflict or identity change cannot prove a departure.
+			t.count = 0
+			if r.warning == "usbAmbiguous" {
+				phase = r.warning
+			}
+			continue
+		}
+		here := r.device.ID != ""
 		if t.observe(here) {
 			if !here {
 				t.gone = true
@@ -135,7 +151,7 @@ func (l *lesson) observe(ds []Device, now time.Time) (phase string, candidates [
 			phase = "back"
 		}
 		if t.back && here {
-			candidates = append(candidates, d)
+			candidates = append(candidates, r.device)
 		}
 	}
 	if len(candidates) == 0 {

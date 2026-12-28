@@ -74,6 +74,10 @@ func (a *Controller) menu() menu {
 		state = tr("正在切换", "Switching")
 	case a.USBError:
 		state = tr("USB 状态未知", "USB unavailable")
+	case a.USBNotice == "usbAmbiguous":
+		state = tr("多个同型号设备，请检查配置", "Multiple devices · check settings")
+	case a.USBNotice != "":
+		state = tr("请在配置中核对 USB", "Check USB in settings")
 	case a.ScanError != "" || a.Status == "unreadable" || a.Status == "uncertain" || a.Status == "mismatch" || a.Status == "missing":
 		state = tr("请检查显示器", "Check display")
 	}

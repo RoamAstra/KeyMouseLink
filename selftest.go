@@ -53,7 +53,14 @@ func (a *Controller) beginCheck() string {
 		a.sample(nil, err, now)
 		return "unknownUSB"
 	}
-	if !contains(ds, a.Config.USB) {
+	a.last = now
+	a.USBError = false
+	a.observeUSB(ds)
+	if a.usbBlocked() {
+		a.baseline = edge{}
+		return a.USBNotice
+	}
+	if !a.Attached {
 		return "startHere"
 	}
 	c := a.Config
@@ -65,10 +72,6 @@ func (a *Controller) beginCheck() string {
 	}
 	a.reset()
 	a.Config = c
-	a.last = now
-	a.Devices = ds
-	a.Attached = true
-	a.USBError = false
 	a.baseline.observe(true)
 	a.Check = &RoundTrip{Stage: "checkAway", Out: Leg{Target: c.Other}, Back: Leg{Target: c.Local}, Seconds: 90, until: now.Add(90 * time.Second)}
 	return ""

@@ -16,9 +16,9 @@ func (s *simulation) toggle() { s.Lock(); defer s.Unlock(); s.present = !s.prese
 func (s *simulation) Devices(context.Context) ([]Device, error) {
 	s.Lock()
 	defer s.Unlock()
-	ds := []Device{{"audio", "USB Audio"}}
+	ds := []Device{{ID: "audio", Name: "USB Audio"}}
 	if s.present {
-		ds = append(ds, Device{"receiver", "USB Receiver"})
+		ds = append(ds, Device{ID: "receiver", Name: "USB Receiver"})
 	}
 	return ds, nil
 }

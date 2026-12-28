@@ -99,8 +99,8 @@ func TestCancelled(t *testing.T) {
 }
 
 func TestLearning(t *testing.T) {
-	original := []Device{{"a", "a"}, {"b", "b"}, {"c", "c"}}
-	other := []Device{{"c", "c"}, {"d", "d"}}
+	original := []Device{{ID: "a", Name: "a"}, {ID: "b", Name: "b"}, {ID: "c", Name: "c"}}
+	other := []Device{{ID: "c", Name: "c"}, {ID: "d", Name: "d"}}
 	now := time.Now()
 	l := newLesson(original, now)
 	see := func(ds []Device, n int) string {

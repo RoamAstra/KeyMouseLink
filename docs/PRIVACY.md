@@ -23,3 +23,7 @@ The local panel binds only to loopback, using port 48367 for real control and 48
 真实模式会把语言偏好（zh 或 en）存入同目录的 language 文件，供托盘和设置工具共用。浏览器关闭后，设置服务仍只在本机回环地址监听。Linux 托盘通过当前桌面会话的 D-Bus 展示菜单和接收菜单操作。
 
 Real mode stores zh or en in the language file next to configuration. The loopback service remains available after closing the tab. Linux exports its tray menu and receives menu actions on the local desktop session bus.
+
+v0.1.1 换口识别会保存型号和可用序列号的截断哈希及需要重新确认的状态，不写入原始 USB 路径和序列号。Windows 迁移旧配置时可读取已安装但不在线的 USB 实例列表，仅用与原哈希完全相符的父设备补充绑定信息。历史实例不参与在线判断。
+
+Version 0.1.1 stores truncated hashes of the USB model and usable serial, plus any pending confirmation flag. Windows can check installed USB instances during migration, including disconnected ones. Only an exact parent ID hash match supplies metadata. Presence is determined from currently connected devices only.

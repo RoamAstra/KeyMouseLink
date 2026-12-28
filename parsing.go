@@ -10,25 +10,70 @@ import (
 var (
 	errHelper  = errors.New("DDC helper missing")
 	errUnknown = errors.New("unknown hardware state")
-	vidpid     = regexp.MustCompile(`(?i)^USB\\VID_([0-9a-f]{4})&PID_([0-9a-f]{4})[^\\]*\\.+`)
+	vidpid     = regexp.MustCompile(`(?i)^USB\\VID_([0-9a-f]{4})&PID_([0-9a-f]{4})([^\\]*)\\([^\\]+)$`)
 )
+
+func windowsLegacyIdentity(lines []string, key string) usbIdentity {
+	for _, path := range lines {
+		if id(path) != key {
+			continue
+		}
+		ds, err := windowsUSB([]string{path})
+		if err == nil && len(ds) == 1 {
+			return ds[0].identity
+		}
+	}
+	return usbIdentity{}
+}
 
 func windowsUSB(lines []string) ([]Device, error) {
 	if len(lines) == 0 {
 		return nil, errUnknown
 	}
 	var ds []Device
+	parents := make(map[string]bool)
+	children := make(map[string]bool)
+	seen := make(map[string]bool)
 	for _, path := range lines {
+		upper := strings.ToUpper(path)
+		if !strings.HasPrefix(upper, `USB\`) || strings.Count(path, `\`) != 2 {
+			return nil, errUnknown
+		}
 		m := vidpid.FindStringSubmatch(path)
-		if m == nil || strings.Contains(strings.ToUpper(path), "&MI_") {
+		if m == nil {
+			if strings.HasPrefix(upper, `USB\VID_`) {
+				return nil, errUnknown
+			}
 			continue
 		}
-		ds = append(ds, Device{id(path), "USB " + m[1] + ":" + m[2]})
+		model := strings.ToLower(m[1] + ":" + m[2])
+		if strings.Contains(strings.ToUpper(m[3]), "&MI_") {
+			children[model] = true
+			continue
+		}
+		if seen[upper] {
+			continue
+		}
+		seen[upper], parents[model] = true, true
+		// Windows generates location-dependent instance suffixes with '&'
+		// for USB devices that don't supply a unique instance identifier.
+		serial := strings.ToUpper(m[4])
+		if strings.Contains(serial, "&") {
+			serial = ""
+		}
+		ds = append(ds, usbDevice(path, "USB "+m[1]+":"+m[2], "win/"+model, serial))
+	}
+	for model := range children {
+		if !parents[model] {
+			return nil, errUnknown
+		}
 	}
 	return sorted(ds), nil
 }
 
 var macProperty = regexp.MustCompile(`"(idVendor|idProduct|locationID)"\s*=\s*(0x[\da-fA-F]+|\d+)`)
+
+var macSerial = regexp.MustCompile(`"USB Serial Number"\s*=\s*"([^"]*)"`)
 
 func macUSB(raw string) ([]Device, error) {
 	if !strings.Contains(raw, "+-o Root") || !strings.Contains(raw, "<class ") {
@@ -39,6 +84,10 @@ func macUSB(raw string) ([]Device, error) {
 		if !strings.Contains(block, "<class ") {
 			return nil, errUnknown
 		}
+		header := strings.SplitN(block, "\n", 2)[0]
+		if strings.Contains(header, "IOUSBHostInterface") || strings.Contains(header, "IOUSBInterface") {
+			continue
+		}
 		props := map[string]string{}
 		for _, m := range macProperty.FindAllStringSubmatch(block, -1) {
 			props[m[1]] = m[2]
@@ -46,14 +95,20 @@ func macUSB(raw string) ([]Device, error) {
 		if props["idVendor"] == "" && props["idProduct"] == "" && !strings.Contains(block, "IOUSBHostDevice") {
 			continue
 		}
-		_, e1 := strconv.ParseUint(props["idVendor"], 0, 16)
-		_, e2 := strconv.ParseUint(props["idProduct"], 0, 16)
+		vendor, e1 := strconv.ParseUint(props["idVendor"], 0, 16)
+		product, e2 := strconv.ParseUint(props["idProduct"], 0, 16)
 		loc, e3 := strconv.ParseUint(props["locationID"], 0, 32)
 		if e1 != nil || e2 != nil || e3 != nil {
 			return nil, errUnknown
 		}
 		name := strings.SplitN(strings.SplitN(block, "@", 2)[0], " <", 2)[0]
-		ds = append(ds, Device{id(strconv.FormatUint(loc, 10) + "/" + props["idVendor"] + "/" + props["idProduct"]), name})
+		serial := ""
+		if m := macSerial.FindStringSubmatch(block); m != nil {
+			serial = m[1]
+		}
+		model := "mac/" + strconv.FormatUint(vendor, 16) + ":" + strconv.FormatUint(product, 16)
+		locator := strconv.FormatUint(loc, 10) + "/" + props["idVendor"] + "/" + props["idProduct"]
+		ds = append(ds, usbDevice(locator, name, model, serial))
 	}
 	return sorted(ds), nil
 }

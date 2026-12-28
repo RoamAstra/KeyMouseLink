@@ -12,6 +12,7 @@ import (
 
 type State struct {
 	Language                                        string
+	USBNotice, USBSuggestion                        string
 	Check                                           *RoundTrip
 	Version, OS                                     string
 	Config                                          Config
@@ -43,13 +44,19 @@ func newController(ctx context.Context, h Hardware, file string, demo bool) *Con
 	a := &Controller{delay: wait, root: ctx, hw: h, file: file, serial: make(chan struct{}, 1)}
 	a.State = State{Version: version, OS: runtime.GOOS, Demo: demo, Status: "idle", USBError: true}
 	if demo {
-		a.Config = Config{"panel", "receiver", 17, 15, true}
+		a.Config = Config{Display: "panel", USB: "receiver", Local: 17, Other: 15, Active: true}
 	} else {
 		a.loadLanguage()
 		a.Login = loginEnabled()
 		if b, e := os.ReadFile(file); e == nil {
 			var c Config
 			if json.Unmarshal(b, &c) == nil && c.valid() {
+				if history, ok := h.(interface{ legacyUSB(string) usbIdentity }); ok && c.Binding.Model == "" {
+					c.Binding = history.legacyUSB(c.USB)
+					if c.Binding.Model != "" && a.persist(c) != nil {
+						a.Status = "saveError"
+					}
+				}
 				a.Config = c
 			} else {
 				a.Status = "badFile"
@@ -174,9 +181,8 @@ func (a *Controller) sample(ds []Device, err error, now time.Time) {
 	if err != nil {
 		return
 	}
-	a.Devices = ds
-	a.Attached = contains(ds, a.Config.USB)
 	if a.lesson != nil {
+		a.Devices = ds
 		a.Phase, a.Candidates = a.lesson.observe(ds, now)
 		a.Remaining = int(a.lesson.until.Sub(now).Seconds()) + 1
 		if a.Phase == "timeout" {
@@ -186,6 +192,17 @@ func (a *Controller) sample(ds []Device, err error, now time.Time) {
 		if a.Phase == "choose" {
 			a.lesson = nil
 		}
+		return
+	}
+	wasBlocked := a.usbBlocked()
+	a.observeUSB(ds)
+	if a.usbBlocked() {
+		a.finishCheck("interrupted")
+		if !wasBlocked && a.Busy {
+			a.stop()
+			a.Status = "interrupted"
+		}
+		a.baseline = edge{}
 		return
 	}
 	if a.Check.running() {
@@ -309,12 +326,13 @@ type Action struct {
 	Op              string
 	Config          Config
 	Value           bool
+	ConfirmUSB      bool
 }
 
 func (a *Controller) action(p Action) string {
 	// Serialize a fresh baseline with polling. A sample taken before Save
 	// must never be delivered after it, and the very next press must count.
-	baseline := p.Op == "resume" || p.Op == "save"
+	baseline := p.Op == "resume" || p.Op == "save" || p.Op == "confirmPort"
 	if baseline || p.Op == "beginCheck" {
 		a.usb.Lock()
 		defer a.usb.Unlock()
@@ -360,11 +378,18 @@ func (a *Controller) action(p Action) string {
 		a.Remaining = 60
 	case "cancel":
 		a.reset()
-	case "pause", "resume", "save":
+	case "pause", "resume", "save", "confirmPort":
 		if p.Op == "save" && a.lesson != nil {
 			return "learning"
 		}
-		if p.Op != "save" {
+		if p.Op == "confirmPort" {
+			if a.Phase != "" || a.USBError || c.USB == "" || c.USB != a.USBSuggestion {
+				return "usbConfirm"
+			}
+			// A click in a stale tab must not resume switching or change inputs.
+			c = a.Config
+			c.USB = p.Config.USB
+		} else if p.Op != "save" {
 			c = a.Config
 			c.Active = p.Op == "resume"
 			if c.Active && a.Phase != "" {
@@ -389,10 +414,8 @@ func (a *Controller) action(p Action) string {
 			}
 			a.last = time.Now().Round(0)
 			a.USBError = false
-			a.Devices = ds
-			a.Attached = contains(ds, a.Config.USB)
-			if c.USB != a.Config.USB && !contains(ds, c.USB) {
-				return "missing"
+			if msg := a.prepareUSB(ds, p, &c); msg != "" {
+				return msg
 			}
 		}
 		if a.persist(c) != nil {
@@ -407,7 +430,7 @@ func (a *Controller) action(p Action) string {
 		}
 		a.reset()
 		a.Config = c
-		a.Attached = contains(a.Devices, c.USB)
+		a.observeUSB(a.Devices)
 		if c.Active {
 			a.baseline.observe(a.Attached)
 		}

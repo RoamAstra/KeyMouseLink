@@ -20,7 +20,7 @@ func fixture(t *testing.T) (*Controller, *simulation) {
 	return a, sim
 }
 
-var present = []Device{{"receiver", "Receiver"}}
+var present = []Device{{ID: "receiver", Name: "Receiver"}}
 
 func sample(a *Controller, ds []Device, err error, n int) {
 	a.Lock()
@@ -57,7 +57,7 @@ func TestBaselines(t *testing.T) {
 	sample(a, nil, nil, 4)
 	sample(a, nil, errUnknown, 8)
 	sample(a, nil, nil, 8)
-	sample(a, []Device{{"unrelated", "Disk"}}, nil, 10)
+	sample(a, []Device{{ID: "unrelated", Name: "Disk"}}, nil, 10)
 	must(t, a, "pause")
 	sample(a, present, nil, 10)
 	must(t, a, "resume")

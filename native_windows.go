@@ -24,7 +24,24 @@ var dx = system("dxva2")
 var user = system("user32")
 
 func (n *native) Devices(ctx context.Context) ([]Device, error) {
-	const flags = 0x101 // CM_GETIDLIST_FILTER_PRESENT | CM_GETIDLIST_FILTER_ENUMERATOR
+	lines, err := windowsIDs(0x101) // PRESENT | ENUMERATOR
+	if err != nil {
+		return nil, err
+	}
+	return windowsUSB(lines)
+}
+
+// For a legacy config only, look up its exact hash among installed instances.
+// A disconnected instance supplies a model hint, never presence.
+func (n *native) legacyUSB(key string) usbIdentity {
+	lines, err := windowsIDs(0x1) // ENUMERATOR, including non-present instances
+	if err != nil {
+		return usbIdentity{}
+	}
+	return windowsLegacyIdentity(lines, key)
+}
+
+func windowsIDs(flags uintptr) ([]string, error) {
 	usb, _ := syscall.UTF16PtrFromString("USB")
 	var size uint32
 	r, _, _ := cfg.NewProc("CM_Get_Device_ID_List_SizeW").Call(uintptr(unsafe.Pointer(&size)), uintptr(unsafe.Pointer(usb)), flags)
@@ -48,7 +65,10 @@ func (n *native) Devices(ctx context.Context) ([]Device, error) {
 		lines = append(lines, syscall.UTF16ToString(buf[start:i]))
 		start = i + 1
 	}
-	return windowsUSB(lines)
+	if start >= len(buf) || buf[start] != 0 {
+		return nil, errUnknown
+	}
+	return lines, nil
 }
 
 type monitorInfo struct {

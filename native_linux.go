@@ -37,7 +37,15 @@ func linuxDevices(root string) ([]Device, error) {
 			return nil, errUnknown
 		}
 		name := strings.TrimSpace(read("product") + " " + v + ":" + p)
-		ds = append(ds, Device{id(port + "/" + v + ":" + p), name})
+		serial, err := os.ReadFile(filepath.Join(root, port, "serial"))
+		if err != nil && !os.IsNotExist(err) {
+			return nil, errUnknown
+		}
+		// A missing serial attribute is normal, a disappearing sysfs node is not.
+		if _, err := os.Stat(filepath.Join(root, port)); err != nil {
+			return nil, errUnknown
+		}
+		ds = append(ds, usbDevice(port+"/"+v+":"+p, name, "linux/"+strings.ToLower(v+":"+p), string(serial)))
 	}
 	return sorted(ds), nil
 }

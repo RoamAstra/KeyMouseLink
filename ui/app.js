@@ -10,6 +10,15 @@ const words = {
  closeTab:['现在可以关闭此页。程序会在后台运行，点击托盘图标或重新打开程序可以修改配置。','You can close this tab. The app keeps running. Use the tray icon or reopen the app for settings.'],
  openError:['无法打开默认浏览器。','Could not open the default browser.'],
 
+ usbReview:['请核对 USB','Check USB'],
+ usbLegacy:['旧配置尚未匹配。若 USB 已在本机，换口后请重选或重新学习并保存。','Previous binding not found. If USB is here and you changed ports, select or learn the device and save.'],
+ usbMoved:['发现一个同型号设备，无法核实是否为原设备。请确认键鼠在本机后再绑定新口。','One device of the same model was found. Verify the receiver is here before binding its new port.'],
+ usbAmbiguous:['有多个无法区分的同型号设备。请暂时断开其他同型号设备，再重选或学习并保存。','Multiple devices cannot be distinguished. Disconnect the others, then select or learn and save.'],
+ usbMismatch:['设备标识与原配置不符，请检查接收器后重新选择。','The identity changed. Check the receiver before selecting it again.'],
+ usbConfirm:['请核对共享接收器，重选或重新学习后保存。','Verify the receiver, then select or learn it again and save.'],
+ usePort:['确认绑定新口','Confirm new port'],
+ verifyUSB:['确认选择的是切换器上的接收器？保存后将使用此设备。','Is this the receiver on the switch? Saving binds this device.'],
+
  check:['双向自检','Test both ways'],testing:['自检中','Testing'],advanced:['显示技术细节','Technical details'],again:['重新学习','Learn again'],
  usb:['USB 设备','USB device'],panel:['外接显示器','External monitor'],extra:['其他输入','Other input'],
  savedHint:['请先保存配置，再用实体按钮做双向自检。','Save your setup before testing both directions with the switch.'],
@@ -206,7 +215,7 @@ function validUSB(){
  return !state.USBError&&state.Devices?.some(d=>d.ID===picked)&&(!phase||phase==='choose');
 }
 function layout(s,setup,d){
- const done=finished&&!setup&&!s.Check;
+ const done=finished&&!setup&&!s.Check&&!s.USBNotice;
  const simple=setup||done;
  $('wizard').hidden=!setup;
  $('complete').hidden=!done;
@@ -303,6 +312,16 @@ function render(s){
  $('learn').textContent=t(learning?'cancel':'learn');
  $('steps').className='hint'+(learning?' live':'');
  $('steps').textContent=matches.length?matches.length+' '+t('choose'):learning?t(s.Phase)+' '+s.Remaining+' s':s.USBError?t('unknownUSB'):!devices.length?t('noUSB'):t('hint');
+ const notice=s.USBError?'':s.USBNotice;
+ $('usbWarning').hidden=!notice||learning;
+ $('usbWarning').textContent=notice?t(notice):'';
+ $('usePort').hidden=!s.USBSuggestion||!notice||learning||dirty;
+ if(!$('usePort').hidden)$('usePort').textContent=t('usePort')+' · '+items.find(x=>x[0]===s.USBSuggestion)?.[1];
+ if(notice&&!learning){
+  $('mode').textContent=t('usbReview');
+  $('mode').className='off';
+  $('usbState').textContent=t('usbReview');
+ }
  $('save').disabled=learning&&phase!=='choose';
  $('refresh').disabled=s.Scanning||s.Busy;
  renderCheck(s,learning,setup);
@@ -360,10 +379,15 @@ $('reverse').onclick=()=>{
  }
  render(state);
 };
+$('usePort').onclick=()=>{
+ if(state.USBSuggestion&&!dirty)send('confirmPort',{Config:{USB:state.USBSuggestion}});
+};
 $('save').onclick=()=>{
  const Config={Display:selection,USB:picked,Local:code('here'),Other:code('there'),Active:$('active').checked};
  if(Config.Active&&!state.Config.Active&&!state.Demo&&!confirm(t('confirm')))return;
- send('save',{Config});
+ const ConfirmUSB=!!state.USBNotice&&state.USBNotice!=='usbLegacy';
+ if(ConfirmUSB&&!confirm(t('verifyUSB')))return;
+ send('save',{Config,ConfirmUSB});
 };
 localize();
 (async function poll(){await send();if(!stopped)setTimeout(poll,450)})();

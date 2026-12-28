@@ -15,7 +15,11 @@ def panel_fixtures(browser, url):
                   Devices=[dict(ID="u1",Name="USB abcd:0123"),dict(ID="u2",Name="USB abcd:0123")],
                   Status="idle", Phase="", Demo=False)
     page.route("**/state", lambda route: route.fulfill(json=sample))
-    page.route("**/action", lambda route: route.abort())
+    posted=[]
+    def action(route):
+        posted.append(route.request.post_data_json)
+        route.fulfill(json={"error":""})
+    page.route("**/action",action)
     page.goto(url)
     expect(page.locator("#installCmd")).to_contain_text("brew install m1ddc")
     expect(page.locator("#device")).not_to_contain_text("abcd")
@@ -30,6 +34,21 @@ def panel_fixtures(browser, url):
     expect(page.locator("#relearn")).to_be_visible()
     expect(page.locator("#device")).to_have_value("")
     expect(page.locator("#steps")).to_contain_text("2 matches")
+    sample.update(Phase="",Candidates=[],Config=dict(USB="old",Display="panel",Local=17,Other=18,Active=True),
+                  USBNotice="usbMoved",USBSuggestion="u1",Devices=sample["Devices"][:1])
+    page.reload()
+    expect(page.locator("#usbWarning")).to_contain_text("same model")
+    expect(page.locator("#mode")).to_contain_text("Check USB")
+    expect(page.locator("#usePort")).to_be_visible()
+    assert not posted
+    page.locator("#usePort").click()
+    page.wait_for_load_state()
+    sample.update(USBNotice="usbAmbiguous",USBSuggestion="")
+    expect(page.locator("#usePort")).to_be_hidden()
+    expect(page.locator("#usbWarning")).to_contain_text("Multiple devices")
+    assert posted==[dict(Op="confirmPort",Config=dict(USB="u1"))],posted
+    sample.update(USBNotice="usbLegacy")
+    expect(page.locator("#usbWarning")).to_contain_text("Previous binding")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.close()
 
