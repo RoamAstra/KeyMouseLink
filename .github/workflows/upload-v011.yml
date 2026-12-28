@@ -1,0 +1,77 @@
+name: Verify and attach KeyMouseLink v0.1.1 packages
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/upload-v011.yml']
+
+permissions: {}
+
+jobs:
+  packages:
+    # Only the first push after the reviewed source snapshot can run this job.
+    if: github.repository == 'RoamAstra/KeyMouseLink' && github.event.before == 'e325b2efd5bd582efa1a168dcb22732ca48eb781'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    env:
+      SOURCE: e325b2efd5bd582efa1a168dcb22732ca48eb781
+      GOTOOLCHAIN: local
+    steps:
+      - name: Check out the exact public source and verify the Go toolchain
+        run: |
+          set -euo pipefail
+          git init -q .
+          git fetch --depth=1 https://github.com/RoamAstra/KeyMouseLink.git "$SOURCE"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o go.tar.gz https://go.dev/dl/go1.26.4.linux-amd64.tar.gz
+          echo '1153d3d50e0ac764b447adfe05c2bcf08e889d42a02e0fe0259bd47f6733ad7f  go.tar.gz' | sha256sum -c -
+          tar -xzf go.tar.gz
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+      - name: Build and check ZIP contents against the reviewed v0.1.1 packages
+        run: |
+          set -euo pipefail
+          go mod download
+          go mod verify
+          go vet ./...
+          python3 scripts/package.py
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          # Compare file names, executable flags and bytes independently of ZIP timestamps.
+          python3 - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          from zipfile import ZipFile
+          def fingerprint(path):
+              with ZipFile(path) as z:
+                  files = sorted(i.filename for i in z.infolist() if not i.is_dir())
+                  if len(files) != len(set(files)):
+                      raise ValueError("Duplicate ZIP entries")
+                  rows = []
+                  for name in files:
+                      executable = bool((z.getinfo(name).external_attr >> 16) & 0o111)
+                      rows.append(f"{name} {int(executable)} {sha256(z.read(name)).hexdigest()}\n")
+                  return sha256("".join(rows).encode()).hexdigest()
+
+          expected = {
+              'KeyMouseLink-0.1.1-darwin-arm64.zip': '9d7ea71b471ee5bfed1808464a075204bcf7a79c3b45553d76edf72919fcf61f',
+              'KeyMouseLink-0.1.1-linux-amd64.zip': 'a949ca0bf250ba6ae7c625d3fbb393ed61887f7aa3372e50333bda9f7695126c',
+              'KeyMouseLink-0.1.1-linux-arm64.zip': '58e20d57fb9c87cc9eb61130b228249873210ba166f0fbc3112f3f7c249b6ffe',
+              'KeyMouseLink-0.1.1-source.zip': '40f4231a8003cdd82f0480930881ea6fa0e2abf6232932221dfd335fc44443b9',
+              'KeyMouseLink-0.1.1-windows-amd64.zip': '8919ec1faa663356d1381333ec4b67aeacc4ea886bf7a819fef8d2f65599717a',
+          }
+          actual = {p.name: fingerprint(p) for p in Path('.').glob('*.zip')}
+          if actual != expected:
+              raise SystemExit(f"Unexpected package contents: {actual}")
+          PY
+      - name: Attach verified files to the existing draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/RoamAstra/KeyMouseLink/releases/500576964 | jq -e --arg sha "$SOURCE" '
+            .draft and (.prerelease == false) and .tag_name == "v0.1.1" and
+            .target_commitish == $sha and .name == "KeyMouseLink v0.1.1" and (.assets | length == 0)'
+          gh release upload v0.1.1 dist/*.zip dist/SHA256SUMS.txt --repo RoamAstra/KeyMouseLink
